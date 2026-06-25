@@ -1,0 +1,53 @@
+name: Build & Deploy to Aliyun OSS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:        # 允许手动触发
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 拉取代码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. 设置 Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # 3. 安装依赖
+      - name: Install dependencies
+        run: npm ci
+
+      # 4. 构建项目
+      - name: Build project
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      # 5. 上传到阿里云 OSS
+      - name: Deploy to Aliyun OSS
+        uses: fangbinwei/aliyun-oss-website-action@v1
+        with:
+          accessKeyId: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+          accessKeySecret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+          bucket: ${{ secrets.OSS_BUCKET }}
+          endpoint: ${{ secrets.OSS_ENDPOINT }}
+          folder: dist
+          # 刷新 CDN 缓存（如果绑定了 CDN，填写域名；没有则删除下面两行）
+          # cdnDomain: ${{ secrets.CDN_DOMAIN }}
+          # cdnRefresh: true
+
+      # 6. 通知构建结果
+      - name: Deployment Status
+        run: |
+          echo "✅ 部署成功！"
+          echo "访问地址: http://${{ secrets.OSS_BUCKET }}.${{ secrets.OSS_ENDPOINT }}"
